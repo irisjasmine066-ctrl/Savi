@@ -6,12 +6,14 @@ import { Header } from './components/Header';
 import { HistorySection } from './components/HistorySection';
 import { MediaResultPanel } from './components/MediaResultPanel';
 import { PlatformsSection } from './components/PlatformsSection';
+import { ServerConnectPanel } from './components/ServerConnectPanel';
 import {
   type HistoryEntry,
   type MediaFormatOption,
   type MediaInspectResponse,
   detectPlatformFromInput,
 } from './types/media';
+import { buildApiUrl } from './utils/apiConfig';
 import { inspectInStaticMode } from './utils/staticFallback';
 
 const HISTORY_KEY = 'safi_download_history_v1';
@@ -35,6 +37,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [media, setMedia] = useState<MediaInspectResponse | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
+  const [serverModalOpen, setServerModalOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -63,7 +66,7 @@ export default function App() {
     setMedia(null);
 
     try {
-      const res = await fetch('/api/inspect', {
+      const res = await fetch(buildApiUrl('/api/inspect'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: normalized }),
@@ -193,6 +196,7 @@ export default function App() {
           media={media}
           isLoading={isLoading}
           onDownloadComplete={handleDownloadComplete}
+          onOpenServerConnect={() => setServerModalOpen(true)}
         />
 
         <FormatsShowcase />
@@ -206,6 +210,16 @@ export default function App() {
       </main>
 
       <Footer />
+
+      <ServerConnectPanel
+        isOpen={serverModalOpen}
+        onClose={() => setServerModalOpen(false)}
+        onConnected={() => {
+          if (url.trim()) {
+            void inspectUrl(url);
+          }
+        }}
+      />
     </div>
   );
 }

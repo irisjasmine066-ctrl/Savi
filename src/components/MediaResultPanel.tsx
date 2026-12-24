@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Music,
+  Server,
   X,
 } from 'lucide-react';
 import {
@@ -16,11 +17,13 @@ import {
   type MediaInspectResponse,
   formatBytesCompact,
 } from '../types/media';
+import { buildApiUrl } from '../utils/apiConfig';
 
 interface MediaResultPanelProps {
   media: MediaInspectResponse | null;
   isLoading: boolean;
   onDownloadComplete: (option: MediaFormatOption, media: MediaInspectResponse) => void;
+  onOpenServerConnect: () => void;
 }
 
 type CategoryTab = 'video' | 'audio' | 'image';
@@ -54,6 +57,7 @@ export function MediaResultPanel({
   media,
   isLoading,
   onDownloadComplete,
+  onOpenServerConnect,
 }: MediaResultPanelProps) {
   const [activeTab, setActiveTab] = useState<CategoryTab>('video');
   const [thumbFailed, setThumbFailed] = useState(false);
@@ -167,8 +171,12 @@ export function MediaResultPanel({
     activeTab === 'image' && imageOptions[selectedImageIdx]?.assetUrl
       ? media.isStaticMode
         ? imageOptions[selectedImageIdx].assetUrl!
-        : `/api/thumbnail?url=${encodeURIComponent(imageOptions[selectedImageIdx].assetUrl!)}`
-      : media.thumbnailUrl;
+        : buildApiUrl(
+            `/api/thumbnail?url=${encodeURIComponent(imageOptions[selectedImageIdx].assetUrl!)}`
+          )
+      : media.thumbnailUrl && media.thumbnailUrl.startsWith('/api/')
+        ? buildApiUrl(media.thumbnailUrl)
+        : media.thumbnailUrl;
 
   const isBusy = dlState?.phase === 'preparing' || dlState?.phase === 'downloading';
 
@@ -207,7 +215,7 @@ export function MediaResultPanel({
         params.set('url', media.sourceUrl);
       }
 
-      const response = await fetch(`/api/download?${params.toString()}`, {
+      const response = await fetch(buildApiUrl(`/api/download?${params.toString()}`), {
         signal: controller.signal,
       });
 
@@ -410,17 +418,29 @@ export function MediaResultPanel({
                 <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-900">
                   <div className="flex items-start gap-2">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <p>{media.notice}</p>
-                      {imageOptions.some((o) => o.available) && activeTab !== 'image' && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('image')}
-                          className="font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-900 cursor-pointer"
-                        >
-                          الانتقال لتنزيل صورة الغلاف الآن
-                        </button>
-                      )}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        {media.isStaticMode && (
+                          <button
+                            type="button"
+                            onClick={onOpenServerConnect}
+                            className="inline-flex items-center gap-1.5 font-semibold text-slate-900 underline underline-offset-4 hover:text-emerald-800 cursor-pointer"
+                          >
+                            <Server className="h-3.5 w-3.5" aria-hidden="true" />
+                            ربط خادم التنزيل المباشر
+                          </button>
+                        )}
+                        {imageOptions.some((o) => o.available) && activeTab !== 'image' && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('image')}
+                            className="font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-900 cursor-pointer"
+                          >
+                            حفظ صورة الغلاف الآن
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -467,7 +487,7 @@ export function MediaResultPanel({
                   return (
                     <div
                       key={option.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3.5 transition-colors hover:bg-slate-50/70"
+                      className="flex flex-col gap-3 py-3.5 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
@@ -492,10 +512,12 @@ export function MediaResultPanel({
                             </>
                           )}
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-500">{option.sublabel}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                          {option.sublabel}
+                        </p>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-2 sm:shrink-0">
                         {isThisPreparing || isThisDownloading ? (
                           <button
                             type="button"
@@ -507,56 +529,25 @@ export function MediaResultPanel({
                           </button>
                         ) : null}
 
-                        {!option.available && option.copyCommand ? (
+                        {!option.available && media.isStaticMode ? (
                           <button
                             type="button"
-                            onClick={async () => {
-                              try {
-                                await navigator.clipboard.writeText(option.copyCommand!);
-                                setCopiedId(option.id);
-                                setTimeout(() => {
-                                  setCopiedId((cur) => (cur === option.id ? null : cur));
-                                }, 2500);
-                              } catch {
-                                const ta = document.createElement('textarea');
-                                ta.value = option.copyCommand!;
-                                ta.style.position = 'fixed';
-                                ta.style.opacity = '0';
-                                document.body.appendChild(ta);
-                                ta.select();
-                                document.execCommand('copy');
-                                ta.remove();
-                                setCopiedId(option.id);
-                                setTimeout(() => {
-                                  setCopiedId((cur) => (cur === option.id ? null : cur));
-                                }, 2500);
-                              }
-                            }}
-                            className={`inline-flex min-h-[40px] min-w-[116px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 cursor-pointer ${
-                              copiedId === option.id
-                                ? 'bg-emerald-700 text-white'
-                                : 'bg-slate-900 text-white hover:bg-slate-800'
-                            }`}
+                            onClick={onOpenServerConnect}
+                            className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-colors hover:border-emerald-700 hover:bg-emerald-50 hover:text-emerald-900 sm:w-auto sm:min-w-[120px] cursor-pointer"
                           >
-                            {copiedId === option.id ? (
-                              <>
-                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>تم النسخ</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>نسخ الأمر</span>
-                              </>
-                            )}
+                            <Server className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>ربط الخادم</span>
                           </button>
-                        ) : media.isStaticMode && option.available && option.assetUrl && option.assetUrl.startsWith('https://') ? (
+                        ) : media.isStaticMode &&
+                          option.available &&
+                          option.assetUrl &&
+                          option.assetUrl.startsWith('https://') ? (
                           <a
                             href={option.assetUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={() => onDownloadComplete(option, media)}
-                            className="inline-flex min-h-[40px] min-w-[116px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                            className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:w-auto sm:min-w-[120px]"
                           >
                             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>فتح / حفظ</span>
@@ -566,7 +557,7 @@ export function MediaResultPanel({
                             type="button"
                             disabled={!option.available || (isBusy && !isThisActive)}
                             onClick={() => handleStartDownload(option)}
-                            className={`inline-flex min-h-[40px] min-w-[104px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+                            className={`inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:w-auto sm:min-w-[112px] ${
                               !option.available
                                 ? 'cursor-not-allowed bg-slate-100 text-slate-400'
                                 : isThisDone
@@ -603,11 +594,61 @@ export function MediaResultPanel({
                   );
                 })}
               </div>
+
               {visibleOptions.some((o) => !o.available && o.copyCommand) && (
-                <p className="mt-3 text-xs leading-relaxed text-slate-500">
-                  لتشغيل الأمر المنسوخ على جهازك: افتح الطرفية (Terminal أو Command Prompt) بعد تثبيت{' '}
-                  <span className="font-mono text-slate-700">yt-dlp</span> والصقه مباشرة ليبدأ التنزيل بأقصى سرعة وبدون أي إعلان.
-                </p>
+                <details className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                  <summary className="cursor-pointer font-medium text-slate-700 select-none">
+                    خيارات متقدمة للحاسوب فقط (yt-dlp)
+                  </summary>
+                  <div className="mt-3 space-y-2">
+                    {visibleOptions
+                      .filter((o) => !o.available && o.copyCommand)
+                      .map((opt) => (
+                        <div
+                          key={`cli-${opt.id}`}
+                          className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2"
+                        >
+                          <span className="font-mono font-medium text-slate-800 tabular-nums">
+                            {opt.label} ({opt.ext})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(opt.copyCommand!);
+                              } catch {
+                                const ta = document.createElement('textarea');
+                                ta.value = opt.copyCommand!;
+                                ta.style.position = 'fixed';
+                                ta.style.opacity = '0';
+                                document.body.appendChild(ta);
+                                ta.select();
+                                document.execCommand('copy');
+                                ta.remove();
+                              }
+                              setCopiedId(opt.id);
+                              setTimeout(() => {
+                                setCopiedId((cur) => (cur === opt.id ? null : cur));
+                              }, 2200);
+                            }}
+                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          >
+                            {copiedId === opt.id ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                                <span>تم النسخ</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>نسخ الأمر</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                </details>
               )}
             </div>
 

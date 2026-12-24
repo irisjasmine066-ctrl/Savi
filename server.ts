@@ -1108,10 +1108,41 @@ app.set('trust proxy', true);
 app.disable('x-powered-by');
 app.use(express.json({ limit: '16kb' }));
 
-// Security headers for API responses
-app.use('/api', (_req, res, next) => {
+const DEFAULT_ALLOWED_ORIGINS = new Set([
+  'https://irisjasmine066-ctrl.github.io',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5173',
+]);
+
+const EXTRA_ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((item) => item.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+for (const origin of EXTRA_ALLOWED_ORIGINS) {
+  DEFAULT_ALLOWED_ORIGINS.add(origin);
+}
+
+// Security headers and allowlisted CORS for API responses
+app.use('/api', (req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
+
+  const reqOrigin = req.headers.origin;
+  if (reqOrigin && DEFAULT_ALLOWED_ORIGINS.has(reqOrigin)) {
+    res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+
   next();
 });
 

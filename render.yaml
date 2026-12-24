@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: savi-api
+    runtime: docker
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOWED_ORIGINS
+        value: https://irisjasmine066-ctrl.github.io
