@@ -1,0 +1,6 @@
+{
+  "name": "صافي — تنزيل الفيديوهات والصوت والصور",
+  "description": "موقع عربي خالٍ من الإعلانات لتنزيل الفيديوهات والمقاطع والصوت والصور من يوتيوب وفيسبوك وتويتر بجودات 360p و720p و1080p.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
