@@ -22,6 +22,7 @@ export interface MediaFormatOption {
   assetUrl?: string;
   width?: number;
   height?: number;
+  copyCommand?: string;
 }
 
 export interface MediaInspectResponse {
@@ -37,6 +38,7 @@ export interface MediaInspectResponse {
   mediaKind: 'video' | 'image' | 'mixed';
   maxHeight: number | null;
   notice?: string | null;
+  isStaticMode?: boolean;
   options: MediaFormatOption[];
 }
 

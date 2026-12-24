@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Film, Image as ImageIcon, Music } from 'lucide-react';
+import formatAudioImg from '../assets/images/format_audio_studio_1798141585681.jpg';
+import formatImageImg from '../assets/images/format_image_studio_1798141584470.jpg';
+import formatVideoImg from '../assets/images/format_video_studio_1798141582432.jpg';
 
 const FORMAT_CARDS = [
   {
@@ -9,7 +12,7 @@ const FORMAT_CARDS = [
     meta: '360p · 720p · 1080p · MP4',
     description:
       'احفظ الفيديوهات الطويلة ومقاطع Shorts وReels بصيغة MP4 متوافقة مع الهواتف والحاسوب مع دمج الصوت والصورة تلقائياً.',
-    image: '/src/assets/images/format_video_studio_1798141582432.jpg',
+    image: formatVideoImg,
     alt: 'تمثيل بصري نظيف لجودة الفيديو العالية',
   },
   {
@@ -19,7 +22,7 @@ const FORMAT_CARDS = [
     meta: 'MP3 320 kbps · 128 kbps · M4A',
     description:
       'حوّل أي فيديو من يوتيوب أو فيسبوك أو تويتر إلى ملف صوتي صافي للاستماع دون اتصال أو حفظ المحاضرات والبودكاست.',
-    image: '/src/assets/images/format_audio_studio_1798141585681.jpg',
+    image: formatAudioImg,
     alt: 'سماعات استوديو تمثل استخراج الصوت النقي',
   },
   {
@@ -29,7 +32,7 @@ const FORMAT_CARDS = [
     meta: 'JPG · PNG · WEBP',
     description:
       'نزّل صور منشورات تويتر وفيسبوك والأغلفة المصغرة عالية الوضوح بدقتها الأصلية بدون ضغط أو علامات مائية.',
-    image: '/src/assets/images/format_image_studio_1798141584470.jpg',
+    image: formatImageImg,
     alt: 'عدسة كاميرا ومطبوعات تمثل تنزيل الصور بدقة أصلية',
   },
 ];

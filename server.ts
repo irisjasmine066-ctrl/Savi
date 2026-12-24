@@ -95,6 +95,7 @@ interface MediaFormatOption {
   assetUrl?: string;
   width?: number;
   height?: number;
+  copyCommand?: string;
 }
 
 interface MediaInspectResponse {
@@ -165,6 +166,25 @@ function getOptionalCookieArgs(): string[] {
   return [];
 }
 
+function getOptionalProxyArgs(): string[] {
+  const raw = process.env.YT_DLP_PROXY?.trim();
+  if (!raw) return [];
+  try {
+    const parsed = new URL(raw);
+    if (
+      parsed.protocol === 'http:' ||
+      parsed.protocol === 'https:' ||
+      parsed.protocol === 'socks5:' ||
+      parsed.protocol === 'socks5h:'
+    ) {
+      return ['--proxy', parsed.toString()];
+    }
+  } catch {
+    return [];
+  }
+  return [];
+}
+
 function extractYouTubeVideoId(url: URL): string | null {
   const host = url.hostname.toLowerCase();
   if (host === 'youtu.be') {
@@ -187,6 +207,7 @@ function runYtDlpJson(url: string, timeoutMs = 28_000): Promise<YtDlpInfo> {
       '15',
       '--retries',
       '2',
+      ...getOptionalProxyArgs(),
       ...getOptionalCookieArgs(),
       '--',
       url,
@@ -718,6 +739,8 @@ async function inspectYouTubeOEmbedFallback(
       }
     }
 
+    const safeYtUrl = videoId ? `https://www.youtube.com/watch?v=${videoId}` : null;
+
     const options: MediaFormatOption[] = [
       {
         id: 'video_1080',
@@ -725,10 +748,13 @@ async function inspectYouTubeOEmbedFallback(
         category: 'video',
         label: '1080p',
         quality: 'Full HD',
-        sublabel: 'يتطلب التحقق من جلسة يوتيوب على الخادم',
+        sublabel: 'انسخ الأمر لتنزيل الفيديو بدقة 1080p على جهازك مباشرة بدون إعلانات',
         ext: 'MP4',
         sizeLabel: null,
         available: false,
+        copyCommand: safeYtUrl
+          ? `yt-dlp -f "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080]" --merge-output-format mp4 "${safeYtUrl}"`
+          : undefined,
       },
       {
         id: 'video_720',
@@ -736,10 +762,13 @@ async function inspectYouTubeOEmbedFallback(
         category: 'video',
         label: '720p',
         quality: 'HD',
-        sublabel: 'يتطلب التحقق من جلسة يوتيوب على الخادم',
+        sublabel: 'انسخ الأمر لتنزيل الفيديو بدقة 720p على جهازك مباشرة بدون إعلانات',
         ext: 'MP4',
         sizeLabel: null,
         available: false,
+        copyCommand: safeYtUrl
+          ? `yt-dlp -f "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720]" --merge-output-format mp4 "${safeYtUrl}"`
+          : undefined,
       },
       {
         id: 'video_360',
@@ -747,10 +776,13 @@ async function inspectYouTubeOEmbedFallback(
         category: 'video',
         label: '360p',
         quality: 'SD',
-        sublabel: 'يتطلب التحقق من جلسة يوتيوب على الخادم',
+        sublabel: 'انسخ الأمر لتنزيل الفيديو بدقة 360p بحجم خفيف على جهازك',
         ext: 'MP4',
         sizeLabel: null,
         available: false,
+        copyCommand: safeYtUrl
+          ? `yt-dlp -f "bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/best[height<=360]" --merge-output-format mp4 "${safeYtUrl}"`
+          : undefined,
       },
       {
         id: 'audio_mp3_320',
@@ -758,10 +790,41 @@ async function inspectYouTubeOEmbedFallback(
         category: 'audio',
         label: '320 kbps',
         quality: 'MP3 HD',
-        sublabel: 'يتطلب التحقق من جلسة يوتيوب على الخادم',
+        sublabel: 'انسخ الأمر لاستخراج صوت MP3 عالي النقاء على جهازك',
         ext: 'MP3',
         sizeLabel: null,
         available: false,
+        copyCommand: safeYtUrl
+          ? `yt-dlp -f bestaudio -x --audio-format mp3 --audio-quality 320K "${safeYtUrl}"`
+          : undefined,
+      },
+      {
+        id: 'audio_mp3_128',
+        preset: 'audio_mp3_128',
+        category: 'audio',
+        label: '128 kbps',
+        quality: 'MP3',
+        sublabel: 'انسخ الأمر لاستخراج صوت MP3 بحجم خفيف',
+        ext: 'MP3',
+        sizeLabel: null,
+        available: false,
+        copyCommand: safeYtUrl
+          ? `yt-dlp -f bestaudio -x --audio-format mp3 --audio-quality 128K "${safeYtUrl}"`
+          : undefined,
+      },
+      {
+        id: 'audio_m4a',
+        preset: 'audio_m4a',
+        category: 'audio',
+        label: 'أصلي',
+        quality: 'M4A',
+        sublabel: 'انسخ الأمر لاستخراج الصوت الأصلي بدون إعادة ترميز',
+        ext: 'M4A',
+        sizeLabel: null,
+        available: false,
+        copyCommand: safeYtUrl
+          ? `yt-dlp -f "bestaudio[ext=m4a]/bestaudio" -x --audio-format m4a "${safeYtUrl}"`
+          : undefined,
       },
     ];
 
@@ -793,8 +856,8 @@ async function inspectYouTubeOEmbedFallback(
       mediaKind: chosenThumb ? 'image' : 'video',
       maxHeight: null,
       notice: isBotBlocked
-        ? 'يوتيوب يطلب تحققاً إضافياً من عنوان الخادم الحالي لتنزيل ملفات الفيديو والصوت. يمكنك تنزيل صورة الغلاف عالية الدقة الآن، أو ربط ملف YT_DLP_COOKIES_FILE لتفعيل تنزيل 360p و720p و1080p وMP3 مباشرة.'
-        : 'تم جلب بيانات الفيديو وصورة الغلاف بنجاح. تنزيل الفيديو والصوت غير متاح لهذا الرابط حالياً.',
+        ? 'يوتيوب يمنع الخوادم السحابية حالياً من تنزيل ملفات الفيديو والصوت مباشرة بدون تحقق. يمكنك تنزيل صورة الغلاف الآن من تبويب «صور»، أو نسخ أمر التنزيل المباشر بالجودة المطلوبة (360p / 720p / 1080p / MP3) وتشغيله على جهازك الشخصي بدون أي إعلان.'
+        : 'تم جلب بيانات الفيديو وصورة الغلاف بنجاح. يمكنك تنزيل صورة الغلاف مباشرة أو نسخ أمر التنزيل للجودة المطلوبة.',
       options,
     };
   } catch {
@@ -907,6 +970,7 @@ function getYtDlpArgsForPreset(preset: DownloadPreset, outputTemplate: string, u
     '450M',
     '--ffmpeg-location',
     FFMPEG_BIN,
+    ...getOptionalProxyArgs(),
     ...getOptionalCookieArgs(),
     '-o',
     outputTemplate,
@@ -1338,6 +1402,81 @@ app.get('/api/download', async (req: Request, res: Response) => {
     res.on('finish', finalizeCleanup);
     stream.pipe(res);
   } catch (err) {
+    // Direct MP4 fallback for Twitter/X videos via fxtwitter when yt-dlp cannot extract
+    if (
+      !clientClosed &&
+      !res.headersSent &&
+      validated.platform === 'twitter' &&
+      (preset === 'video_1080' || preset === 'video_720' || preset === 'video_360')
+    ) {
+      const statusId = extractTwitterStatusId(validated.url);
+      if (statusId) {
+        try {
+          const fxRes = await fetch(`https://api.fxtwitter.com/status/${statusId}`, {
+            headers: { 'User-Agent': 'SafiMediaTool/1.0' },
+          });
+          if (fxRes.ok) {
+            const fxData = (await fxRes.json()) as {
+              tweet?: {
+                media?: {
+                  videos?: Array<{
+                    url?: string;
+                    variants?: Array<{ url?: string; content_type?: string; bitrate?: number }>;
+                  }>;
+                };
+              };
+            };
+            const vid = fxData.tweet?.media?.videos?.[0];
+            const mp4Variants = (vid?.variants || [])
+              .filter((v) => v.content_type === 'video/mp4' && v.url)
+              .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+
+            let chosenUrl = vid?.url;
+            if (mp4Variants.length > 0) {
+              if (preset === 'video_360') {
+                chosenUrl = mp4Variants[mp4Variants.length - 1].url;
+              } else if (preset === 'video_720' && mp4Variants.length >= 2) {
+                chosenUrl = mp4Variants[Math.floor(mp4Variants.length / 2)].url;
+              } else {
+                chosenUrl = mp4Variants[0].url;
+              }
+            }
+
+            const assetCheck = validateAssetUrl(chosenUrl);
+            if (assetCheck.ok) {
+              const mediaRes = await fetch(assetCheck.url.toString(), {
+                headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SafiMediaTool/1.0)' },
+              });
+              if (mediaRes.ok && mediaRes.body) {
+                const qualityTag =
+                  preset === 'video_1080' ? '1080p' : preset === 'video_720' ? '720p' : '360p';
+                const baseName = `${sanitizeDownloadBaseName(rawTitle, 'safi-twitter')} (${qualityTag})`;
+                res.setHeader('Content-Type', 'video/mp4');
+                const cl = mediaRes.headers.get('content-length');
+                if (cl) res.setHeader('Content-Length', cl);
+                res.setHeader('Content-Disposition', buildContentDisposition(baseName, 'mp4'));
+                const reader = mediaRes.body.getReader();
+                while (true) {
+                  const { done, value } = await reader.read();
+                  if (done) break;
+                  if (clientClosed) {
+                    await reader.cancel();
+                    break;
+                  }
+                  res.write(Buffer.from(value));
+                }
+                if (!res.writableEnded) res.end();
+                finalizeCleanup();
+                return;
+              }
+            }
+          }
+        } catch {
+          // Fall through to standard Arabic error response
+        }
+      }
+    }
+
     if (!clientClosed && !res.headersSent) {
       res.status(422).json({ error: mapExtractionErrorToArabic(err, validated.platform) });
     }

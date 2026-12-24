@@ -12,6 +12,7 @@ import {
   type MediaInspectResponse,
   detectPlatformFromInput,
 } from './types/media';
+import { inspectInStaticMode } from './utils/staticFallback';
 
 const HISTORY_KEY = 'safi_download_history_v1';
 const MAX_HISTORY_ITEMS = 20;
@@ -68,6 +69,18 @@ export default function App() {
         body: JSON.stringify({ url: normalized }),
       });
 
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('application/json')) {
+        // Static hosting (e.g. GitHub Pages) returns HTML 404 for /api/* routes
+        const fallback = await inspectInStaticMode(normalized);
+        if (fallback.ok) {
+          setMedia(fallback.data);
+        } else {
+          setError(fallback.error);
+        }
+        return;
+      }
+
       const data = (await res.json()) as MediaInspectResponse & { error?: string };
       if (!res.ok) {
         setError(data.error || 'تعذّر قراءة الرابط. تأكد أنه رابط عام وصحيح.');
@@ -76,7 +89,12 @@ export default function App() {
 
       setMedia(data);
     } catch {
-      setError('حدث خطأ في الاتصال بالخادم. حاول مرة أخرى.');
+      const fallback = await inspectInStaticMode(normalized);
+      if (fallback.ok) {
+        setMedia(fallback.data);
+      } else {
+        setError(fallback.error);
+      }
     } finally {
       setIsLoading(false);
     }

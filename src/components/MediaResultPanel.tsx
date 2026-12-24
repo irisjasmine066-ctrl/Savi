@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
+  Copy,
   Download,
+  ExternalLink,
   Film,
   Image as ImageIcon,
   Loader2,
@@ -57,6 +59,7 @@ export function MediaResultPanel({
   const [thumbFailed, setThumbFailed] = useState(false);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [dlState, setDlState] = useState<DownloadProgressState | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const imageOptions = useMemo(
@@ -76,12 +79,17 @@ export function MediaResultPanel({
     setThumbFailed(false);
     setSelectedImageIdx(0);
     setDlState(null);
+    setCopiedId(null);
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
     }
     if (!media) return;
-    if (media.options.some((o) => o.category === 'video' && o.available)) {
+    if (
+      media.options.some(
+        (o) => o.category === 'video' && (o.available || Boolean(o.copyCommand))
+      )
+    ) {
       setActiveTab('video');
     } else if (media.options.some((o) => o.category === 'image' && o.available)) {
       setActiveTab('image');
@@ -157,7 +165,9 @@ export function MediaResultPanel({
 
   const activePreviewUrl =
     activeTab === 'image' && imageOptions[selectedImageIdx]?.assetUrl
-      ? `/api/thumbnail?url=${encodeURIComponent(imageOptions[selectedImageIdx].assetUrl!)}`
+      ? media.isStaticMode
+        ? imageOptions[selectedImageIdx].assetUrl!
+        : `/api/thumbnail?url=${encodeURIComponent(imageOptions[selectedImageIdx].assetUrl!)}`
       : media.thumbnailUrl;
 
   const isBusy = dlState?.phase === 'preparing' || dlState?.phase === 'downloading';
@@ -397,9 +407,22 @@ export function MediaResultPanel({
               </div>
 
               {media.notice && (
-                <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-                  <span>{media.notice}</span>
+                <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-900">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    <div className="space-y-1.5">
+                      <p>{media.notice}</p>
+                      {imageOptions.some((o) => o.available) && activeTab !== 'image' && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('image')}
+                          className="font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-900 cursor-pointer"
+                        >
+                          الانتقال لتنزيل صورة الغلاف الآن
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -484,46 +507,108 @@ export function MediaResultPanel({
                           </button>
                         ) : null}
 
-                        <button
-                          type="button"
-                          disabled={!option.available || (isBusy && !isThisActive)}
-                          onClick={() => handleStartDownload(option)}
-                          className={`inline-flex min-h-[40px] min-w-[104px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
-                            !option.available
-                              ? 'cursor-not-allowed bg-slate-100 text-slate-400'
-                              : isThisDone
-                                ? 'cursor-pointer bg-slate-900 text-white hover:bg-slate-800'
-                                : isThisPreparing || isThisDownloading
-                                  ? 'cursor-wait bg-emerald-700 text-white'
-                                  : isBusy
-                                    ? 'cursor-not-allowed bg-slate-100 text-slate-400'
-                                    : 'cursor-pointer bg-emerald-700 text-white hover:bg-emerald-800'
-                          }`}
-                        >
-                          {isThisPreparing || isThisDownloading ? (
-                            <>
-                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                              <span className="font-mono text-xs tabular-nums">
-                                {progressPct !== null ? `${progressPct}%` : 'تجهيز'}
-                              </span>
-                            </>
-                          ) : isThisDone ? (
-                            <>
-                              <Check className="h-4 w-4" aria-hidden="true" />
-                              <span>تم الحفظ</span>
-                            </>
-                          ) : (
-                            <>
-                              <Download className="h-4 w-4" aria-hidden="true" />
-                              <span>تنزيل</span>
-                            </>
-                          )}
-                        </button>
+                        {!option.available && option.copyCommand ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(option.copyCommand!);
+                                setCopiedId(option.id);
+                                setTimeout(() => {
+                                  setCopiedId((cur) => (cur === option.id ? null : cur));
+                                }, 2500);
+                              } catch {
+                                const ta = document.createElement('textarea');
+                                ta.value = option.copyCommand!;
+                                ta.style.position = 'fixed';
+                                ta.style.opacity = '0';
+                                document.body.appendChild(ta);
+                                ta.select();
+                                document.execCommand('copy');
+                                ta.remove();
+                                setCopiedId(option.id);
+                                setTimeout(() => {
+                                  setCopiedId((cur) => (cur === option.id ? null : cur));
+                                }, 2500);
+                              }
+                            }}
+                            className={`inline-flex min-h-[40px] min-w-[116px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 cursor-pointer ${
+                              copiedId === option.id
+                                ? 'bg-emerald-700 text-white'
+                                : 'bg-slate-900 text-white hover:bg-slate-800'
+                            }`}
+                          >
+                            {copiedId === option.id ? (
+                              <>
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>تم النسخ</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>نسخ الأمر</span>
+                              </>
+                            )}
+                          </button>
+                        ) : media.isStaticMode && option.available && option.assetUrl && option.assetUrl.startsWith('https://') ? (
+                          <a
+                            href={option.assetUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => onDownloadComplete(option, media)}
+                            className="inline-flex min-h-[40px] min-w-[116px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>فتح / حفظ</span>
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!option.available || (isBusy && !isThisActive)}
+                            onClick={() => handleStartDownload(option)}
+                            className={`inline-flex min-h-[40px] min-w-[104px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+                              !option.available
+                                ? 'cursor-not-allowed bg-slate-100 text-slate-400'
+                                : isThisDone
+                                  ? 'cursor-pointer bg-slate-900 text-white hover:bg-slate-800'
+                                  : isThisPreparing || isThisDownloading
+                                    ? 'cursor-wait bg-emerald-700 text-white'
+                                    : isBusy
+                                      ? 'cursor-not-allowed bg-slate-100 text-slate-400'
+                                      : 'cursor-pointer bg-emerald-700 text-white hover:bg-emerald-800'
+                            }`}
+                          >
+                            {isThisPreparing || isThisDownloading ? (
+                              <>
+                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                <span className="font-mono text-xs tabular-nums">
+                                  {progressPct !== null ? `${progressPct}%` : 'تجهيز'}
+                                </span>
+                              </>
+                            ) : isThisDone ? (
+                              <>
+                                <Check className="h-4 w-4" aria-hidden="true" />
+                                <span>تم الحفظ</span>
+                              </>
+                            ) : (
+                              <>
+                                <Download className="h-4 w-4" aria-hidden="true" />
+                                <span>تنزيل</span>
+                              </>
+                            )}
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
                 })}
               </div>
+              {visibleOptions.some((o) => !o.available && o.copyCommand) && (
+                <p className="mt-3 text-xs leading-relaxed text-slate-500">
+                  لتشغيل الأمر المنسوخ على جهازك: افتح الطرفية (Terminal أو Command Prompt) بعد تثبيت{' '}
+                  <span className="font-mono text-slate-700">yt-dlp</span> والصقه مباشرة ليبدأ التنزيل بأقصى سرعة وبدون أي إعلان.
+                </p>
+              )}
             </div>
 
             {dlState && (
