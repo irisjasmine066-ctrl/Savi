@@ -1526,6 +1526,7 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     const resolvedDist = fs.existsSync(distDir) ? distDir : path.resolve(process.cwd(), 'dist');
+    app.use('/Savi', express.static(resolvedDist));
     app.use(express.static(resolvedDist));
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api/')) {

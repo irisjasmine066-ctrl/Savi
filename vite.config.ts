@@ -8,8 +8,9 @@ import {defineConfig} from 'vite';
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(({command}) => {
+  const basePath = process.env.VITE_BASE_PATH || (command === 'build' ? '/Savi/' : '/');
   return {
-    base: command === 'build' ? '/Savi/' : '/',
+    base: basePath,
     plugins: [
       react(),
       tailwindcss(),

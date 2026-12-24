@@ -15,6 +15,7 @@ COPY package.json ./
 RUN npm install --no-audit --no-fund
 
 COPY . .
+ENV VITE_BASE_PATH=/
 RUN npm run build
 
 ENV NODE_ENV=production

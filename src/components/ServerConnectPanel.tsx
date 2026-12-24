@@ -108,7 +108,7 @@ export function ServerConnectPanel({
               setInput(e.target.value);
               if (status) setStatus(null);
             }}
-            placeholder="https://savi-api.onrender.com"
+            placeholder="https://your-service-name.onrender.com"
             autoComplete="off"
             spellCheck={false}
             className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-left font-mono text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
@@ -170,7 +170,14 @@ export function ServerConnectPanel({
           <ol className="mt-1.5 list-inside list-decimal space-y-1">
             <li>ارفع نفس مستودع GitHub إلى منصة تدعم Docker مثل Render أو Railway.</li>
             <li>سيستخدم المنصة ملف Dockerfile المرفق لتشغيل الخادم مع ffmpeg وyt-dlp تلقائياً.</li>
-            <li>الصق الرابط الناتج هنا أو في متغير VITE_API_BASE_URL على GitHub.</li>
+            <li>
+              الصق رابط خدمتك الفعلي هنا، أو أضفه في GitHub داخل{' '}
+              <span className="font-mono text-[11px]" dir="ltr">
+                Settings → Secrets and variables → Actions → Variables
+              </span>{' '}
+              باسم <span className="font-mono text-[11px]">VITE_API_BASE_URL</span> ثم أعد تشغيل
+              النشر.
+            </li>
           </ol>
         </div>
       </div>

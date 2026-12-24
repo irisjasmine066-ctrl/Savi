@@ -13,6 +13,24 @@ export function validateBackendUrl(raw: string): { ok: true; url: string } | { o
     return { ok: false, error: 'صيغة الرابط غير صحيحة. يجب أن يبدأ بـ https://' };
   }
 
+  // Handle accidental Google redirect wrapper links copied from chat/email
+  if (
+    (parsed.hostname === 'www.google.com' || parsed.hostname === 'google.com') &&
+    parsed.pathname === '/url'
+  ) {
+    const inner = parsed.searchParams.get('q') || parsed.searchParams.get('url');
+    if (inner) {
+      return {
+        ok: false,
+        error: `هذا رابط تحويل من جوجل وليس رابط الخادم المباشر. الصق الرابط الأصلي مباشرة بعد نشر الخادم: ${inner}`,
+      };
+    }
+    return {
+      ok: false,
+      error: 'هذا رابط تحويل من جوجل وليس رابط الخادم. الصق رابط خدمتك المباشر على Render أو Railway.',
+    };
+  }
+
   if (parsed.username || parsed.password) {
     return { ok: false, error: 'الرابط غير مسموح به.' };
   }
@@ -83,13 +101,13 @@ export async function testBackendHealth(baseUrl: string): Promise<{ ok: true } |
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), 15000);
     const res = await fetch(`${check.url}/api/health`, {
       signal: controller.signal,
     });
     clearTimeout(timer);
     if (!res.ok) {
-      return { ok: false, error: 'الخادم استجاب بخطأ. تأكد أن الرابط صحيح وأن الخادم يعمل.' };
+      return { ok: false, error: 'الخادم استجاب بخطأ. تأكد أن الرابط هو رابط خدمتك الفعلي وأن الخادم يعمل.' };
     }
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
     if (!contentType.includes('application/json')) {
@@ -101,6 +119,10 @@ export async function testBackendHealth(baseUrl: string): Promise<{ ok: true } |
     }
     return { ok: false, error: 'لم يتم التحقق من جاهزية الخادم.' };
   } catch {
-    return { ok: false, error: 'تعذّر الاتصال بالخادم. تأكد من الرابط وتفعيل CORS أو اتصال الإنترنت.' };
+    return {
+      ok: false,
+      error:
+        'تعذّر الاتصال بالخادم. تأكد أنك نشرت الخادم فعلياً على Render أو Railway وتستخدم رابطك الخاص (وليس الرابط التوضيحي)، أو انتظر دقيقة إذا كان الخادم المجاني يستيقظ.',
+    };
   }
 }
